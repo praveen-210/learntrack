@@ -1,0 +1,12 @@
+# compiled output
+out/
+*.class
+sources.txt
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
