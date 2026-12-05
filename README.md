@@ -36,12 +36,19 @@ learntrack/
 │   ├── JVM_Basics.md
 │   └── Design_Notes.md
 └── src/com/airtribe/learntrack/
-    ├── entity/      Person, Student, Trainer, Course, Enrollment, EnrollmentStatus
-    ├── service/     StudentService, CourseService, EnrollmentService
-    ├── ui/          Main (menu-driven console)
-    ├── exception/   EntityNotFoundException, InvalidInputException
-    └── util/        IdGenerator, InputValidator
+    ├── Main.java        Application entry point
+    ├── constants/       AppConstants, MenuOptions
+    ├── entity/          Person, Student, Trainer, Course, Enrollment
+    ├── enums/           EnrollmentStatus
+    ├── exception/       EntityNotFoundException, InvalidInputException
+    ├── repository/      StudentRepository, CourseRepository, EnrollmentRepository (in-memory storage)
+    ├── service/         StudentService, CourseService, EnrollmentService (business logic)
+    ├── ui/              ConsoleMenu (menus and console input)
+    └── util/            IdGenerator, InputValidator
 ```
+
+The code is split into layers: `Main` starts `ConsoleMenu` (UI), which calls the **services** (rules),
+which use the **repositories** (storage) to keep **entities** in `ArrayList`s.
 
 ## How to compile and run
 
@@ -53,7 +60,7 @@ Run all commands from the project root (the folder that contains `src/`).
 ```bash
 mkdir -p out
 javac -d out $(find src -name "*.java")
-java -cp out com.airtribe.learntrack.ui.Main
+java -cp out com.airtribe.learntrack.Main
 ```
 
 **Windows (Command Prompt)**
@@ -62,7 +69,7 @@ java -cp out com.airtribe.learntrack.ui.Main
 mkdir out
 dir /s /b src\*.java > sources.txt
 javac -d out @sources.txt
-java -cp out com.airtribe.learntrack.ui.Main
+java -cp out com.airtribe.learntrack.Main
 ```
 
 **Windows (PowerShell)**
@@ -70,11 +77,11 @@ java -cp out com.airtribe.learntrack.ui.Main
 ```powershell
 mkdir out
 javac -d out (Get-ChildItem -Recurse -Filter *.java src).FullName
-java -cp out com.airtribe.learntrack.ui.Main
+java -cp out com.airtribe.learntrack.Main
 ```
 
 **In an IDE (IntelliJ / Eclipse / VS Code):** open the folder, mark `src` as the sources root,
-and run `com.airtribe.learntrack.ui.Main`.
+and run `com.airtribe.learntrack.Main`.
 
 ## Sample run
 
@@ -156,8 +163,28 @@ classDiagram
         CANCELLED
     }
 
-    class StudentService {
+    class StudentRepository {
         -ArrayList~Student~ students
+        +save(Student)
+        +findById(int) Student
+        +findAll() List
+        +delete(Student) boolean
+    }
+    class CourseRepository {
+        -ArrayList~Course~ courses
+        +save(Course)
+        +findById(int) Course
+        +findAll() List
+    }
+    class EnrollmentRepository {
+        -ArrayList~Enrollment~ enrollments
+        +save(Enrollment)
+        +findById(int) Enrollment
+        +findAll() List
+        +findByStudentId(int) List
+    }
+
+    class StudentService {
         +addStudent(...) Student
         +findStudentById(int) Student
         +searchStudents(String) List
@@ -167,7 +194,6 @@ classDiagram
         +removeStudent(int)
     }
     class CourseService {
-        -ArrayList~Course~ courses
         +addCourse(...) Course
         +findCourseById(int) Course
         +listCourses() List
@@ -175,7 +201,6 @@ classDiagram
         +deactivateCourse(int)
     }
     class EnrollmentService {
-        -ArrayList~Enrollment~ enrollments
         +enroll(int, int) Enrollment
         +getEnrollmentsForStudent(int) List
         +markCompleted(int)
@@ -195,8 +220,13 @@ classDiagram
         +isValidEmail(String) boolean$
         +parseInt(String, String) int$
     }
+    class AppConstants
+    class MenuOptions
     class EntityNotFoundException
     class InvalidInputException
+    class ConsoleMenu {
+        +start()
+    }
     class Main {
         +main(args)$
     }
@@ -207,9 +237,13 @@ classDiagram
     Enrollment ..> Student : refers to by studentId
     Enrollment ..> Course : refers to by courseId
 
-    StudentService o-- Student
-    CourseService o-- Course
-    EnrollmentService o-- Enrollment
+    StudentRepository o-- Student
+    CourseRepository o-- Course
+    EnrollmentRepository o-- Enrollment
+
+    StudentService --> StudentRepository : uses
+    CourseService --> CourseRepository : uses
+    EnrollmentService --> EnrollmentRepository : uses
     EnrollmentService --> StudentService : uses
     EnrollmentService --> CourseService : uses
 
@@ -224,14 +258,18 @@ classDiagram
     EnrollmentService ..> EntityNotFoundException : throws
     EnrollmentService ..> InvalidInputException : throws
 
-    Main --> StudentService
-    Main --> CourseService
-    Main --> EnrollmentService
+    ConsoleMenu --> StudentService
+    ConsoleMenu --> CourseService
+    ConsoleMenu --> EnrollmentService
+    ConsoleMenu ..> MenuOptions
+    ConsoleMenu ..> AppConstants
+    Main --> ConsoleMenu
 ```
 
-How to read it: `Student` and `Trainer` **inherit** from `Person`. Each service **owns** an `ArrayList` of its
-entity. `EnrollmentService` **uses** the other two services to check that a student and a course exist before
-it creates an `Enrollment`. `Main` only talks to the services.
+How to read it: `Student` and `Trainer` **inherit** from `Person`. Each repository **owns** an `ArrayList` of its
+entity. Each service **uses** its repository for storage, and `EnrollmentService` also uses the other two
+services to check that a student and a course exist before it creates an `Enrollment`. `ConsoleMenu` only
+talks to the services, and `Main` only starts `ConsoleMenu`.
 
 ## Documentation
 
@@ -241,5 +279,6 @@ it creates an `Enrollment`. `Main` only talks to the services.
 
 ## Possible future improvements
 
-Save data to a file or database, add a `Trainer` management menu, and replace the `ArrayList` searches with
-a `HashMap` keyed by ID once collections are covered in more depth.
+Save data to a file or database (only the repository classes would need to change), add a `Trainer`
+management menu, and replace the `ArrayList` searches with a `HashMap` keyed by ID once collections are
+covered in more depth.
